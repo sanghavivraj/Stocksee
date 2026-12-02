@@ -53,6 +53,14 @@ docs/screenshots/        images used below
 
 ## Screenshots
 
+### The opening film
+
+![The 3D opening film: the SS logo tile enters the market, is scared by a fall, stays calm, and becomes the StockSee logo](docs/screenshots/opening-film.gif)
+
+*"The Investor's Journey" in about 12 seconds. A better-quality video is in [docs/opening-film.mp4](docs/opening-film.mp4).*
+
+### The app
+
 | | |
 |---|---|
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Stock search with highlighted matches](docs/screenshots/stock-search.png) |

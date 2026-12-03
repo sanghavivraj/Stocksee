@@ -59,6 +59,12 @@ docs/screenshots/        images used below
 
 *"The Investor's Journey" in about 12 seconds. A better-quality video is in [docs/opening-film.mp4](docs/opening-film.mp4).*
 
+### Order flow (Tip Check → *Order flow*)
+
+![Order flow board: every Nifty 500 stock's path today flowing from its sector into a funnel, the checked stocks as tiles with volume bars, and the strongest buyers and sellers as cards](docs/screenshots/order-flow.png)
+
+*Live in market hours: the dots keep flowing and prices update every 5 seconds. Real Nifty 500 data; "Buyers ahead / Sellers ahead" describes today only, never a tip.*
+
 ### The app
 
 | | |

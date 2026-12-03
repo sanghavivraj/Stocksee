@@ -59,12 +59,6 @@ docs/screenshots/        images used below
 
 *"The Investor's Journey" in about 12 seconds. A better-quality video is in [docs/opening-film.mp4](docs/opening-film.mp4).*
 
-### Order flow (Tip Check → *Order flow*)
-
-![Order flow board: every Nifty 500 stock's path today flowing from its sector into a funnel, the checked stocks as tiles with volume bars, and the strongest buyers and sellers as cards](docs/screenshots/order-flow.png)
-
-*Live in market hours: the dots keep flowing and prices update every 5 seconds. Real Nifty 500 data; "Buyers ahead / Sellers ahead" describes today only, never a tip.*
-
 ### The app
 
 | | |
@@ -79,8 +73,8 @@ docs/screenshots/        images used below
 | Samajh: money education with no tips | Money Card (Fixed Deposit): a real-life story, then the numbers step by step |
 | ![Check before you act](docs/screenshots/samajh-check-first.png) | ![Hype Check: the maths behind a claim](docs/screenshots/samajh-hype-check.png) |
 | "Check first": what to check before acting, and why | Hype Check: a viral claim tested with an adjustable calculator |
-| ![3D story of the SWP card](docs/screenshots/samajh-story.png) | |
-| A 3D story inside every card (here SWP) | |
+| ![3D story of the SWP card](docs/screenshots/samajh-story.png) | ![Order flow board in Tip Check](docs/screenshots/order-flow.png) |
+| A 3D story inside every card (here SWP) | Order flow (Tip Check): live buying and selling across the Nifty 500 |
 
 ## Setup
 

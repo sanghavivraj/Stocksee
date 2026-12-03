@@ -6,6 +6,7 @@ const replayService = require('../services/replayService');
 const compareService = require('../services/compareService');
 const snapshotService = require('../services/marketSnapshotService');
 const unusualService = require('../services/unusualActivityService');
+const orderFlowService = require('../services/orderFlowService');
 const symbolSearchService = require('../services/symbolSearchService');
 const narrativeService = require('../services/sharedNarrativeService');
 const { HttpError } = require('../middleware/errors');
@@ -25,6 +26,20 @@ exports.unusual = async (req, res) => {
   const scan = await unusualService.getUnusualActivity({ limit: req.query.limit });
   if (!scan.scanned) throw new HttpError(503, UNAVAILABLE);
   res.status(200).json(scan);
+};
+
+/**
+ * Order flow board (Tip Check): where buyers and sellers were stronger today across the Nifty 500, measured from
+ * 5-minute candles, with each checked stock's nearest order block zone. Facts about today, never a forecast.
+ */
+exports.orderFlow = async (req, res) => {
+  res.status(200).json(await orderFlowService.getOrderFlow());
+};
+
+/** Live prices for the order flow board: every stock's latest price and change, refreshed every 5 seconds in market hours. */
+exports.orderFlowLive = async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.status(200).json(await orderFlowService.getLive());
 };
 
 /** Facts behind each stock's latest move. Powers "In context" lines and the one-sentence watchlist summary. */

@@ -13,6 +13,8 @@ router.get('/replay', validate(s.replayQuery, 'query'), h(market.replay));
 router.get('/compare', h(market.compare));
 router.get('/popular', validate(s.popularQuery, 'query'), h(market.popular));
 router.get('/breadth', h(market.breadth));
+router.get('/order-flow', h(market.orderFlow));
+router.get('/order-flow/live', h(market.orderFlowLive));
 
 // A symbol in the path must look like a ticker; junk is refused here and never sent to the data provider
 const sym = validate(s.symbolParam, 'params');

@@ -19,6 +19,18 @@ const marketService = {
     return response.data.brief;
   },
 
+  /** Tip Check order flow board: today's buying and selling across the Nifty 500 (the first build can take ~30 s). */
+  async getOrderFlow() {
+    const response = await api.get('/api/markets/order-flow', { timeout: 90000 });
+    return response.data;
+  },
+
+  /** Live prices for the order flow board: every stock's latest price and change (refreshed every 5 s in market hours). */
+  async getOrderFlowLive() {
+    const response = await api.get('/api/markets/order-flow/live');
+    return response.data;
+  },
+
   /** Stocks whose latest session tripped the fixed "unusual activity" rules (facts, no direction). */
   async getUnusualActivity(limit = 3) {
     const response = await api.get('/api/markets/unusual', { params: { limit } });

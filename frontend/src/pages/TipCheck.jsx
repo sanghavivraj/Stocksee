@@ -7,6 +7,8 @@ import tipCheckService from '../services/tipCheckService';
 import TipCheckResult from '../components/TipCheckResult';
 import SymbolSearchInput from '../components/SymbolSearchInput';
 import { pick } from '../utils/pickLanguage';
+import OrderFlowBoard from '../components/orderflow/OrderFlowBoard';
+import '../styles/orderflow.css';
 
 const EXAMPLES = [
   { label: 'English hype tip', text: '🚀 JACKPOT ALERT! Operator buying SUZLON, guaranteed 50% return in 10 days. Buy now before upper circuit! Join our VIP Telegram group.' },
@@ -54,7 +56,9 @@ const COPY = {
 const TipCheck = () => {
   const { language, addToast } = useContext(UserContext);
   const T = pick(COPY, language);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get('view') === 'flow' ? 'flow' : 'tip';
+  const setView = (v) => setSearchParams(v === 'flow' ? { view: 'flow' } : {}, { replace: true });
   const [text, setText] = useState(() => (searchParams.get('text') || '').slice(0, 2000));
   const [symbol, setSymbol] = useState(() => (searchParams.get('symbol') || '').toUpperCase().slice(0, 20));
   const [result, setResult] = useState(null);
@@ -92,10 +96,21 @@ const TipCheck = () => {
         <h1 className="lead-headline" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <ShieldAlert size={30} aria-hidden="true" /> {T.title}
         </h1>
-        <p className="lead-description">{T.lead}</p>
+        <p className="lead-description">{view === 'flow' ? 'Where buyers and sellers were stronger today across the Nifty 500, measured from real 5-minute prices. Check this before you believe a tip that says "big buying" or "order block".' : T.lead}</p>
       </header>
 
-      <section className="editorial-flow-section" aria-label="Paste a tip">
+      <div className="tip-tabs" role="tablist" aria-label="Tip Check">
+        <button type="button" role="tab" id="tab-tip" aria-selected={view === 'tip'} aria-controls="panel-tip" onClick={() => setView('tip')}>{T.title}</button>
+        <button type="button" role="tab" id="tab-flow" aria-selected={view === 'flow'} aria-controls="panel-flow" onClick={() => setView('flow')}>Order flow</button>
+      </div>
+
+      {view === 'flow' ? (
+        <section id="panel-flow" role="tabpanel" aria-labelledby="tab-flow" className="editorial-flow-section">
+          <OrderFlowBoard />
+        </section>
+      ) : (<>
+
+      <section className="editorial-flow-section" aria-label="Paste a tip" id="panel-tip" role="tabpanel" aria-labelledby="tab-tip">
         <form className="settings-card" onSubmit={runCheck}>
           <label htmlFor="tip-text" className="sr-only">{T.placeholder}</label>
           <textarea
@@ -136,6 +151,7 @@ const TipCheck = () => {
           <TipCheckResult result={result} />
         </section>
       )}
+      </>)}
     </div>
   );
 };

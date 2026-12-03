@@ -116,6 +116,8 @@ create the anonymous visitor on first use.
 | `GET /markets/:symbol` | latest quote (gold / crude converted to ₹) |
 | `GET /markets/:symbol/history?range=` | real daily candles + chart events |
 | `GET /markets/:symbol/scorecard` | price snapshot (returns, ranges, risk notes) |
+| `GET /markets/order-flow` | Tip Check order flow board: today's buying and selling across the Nifty 500 (`503` when unavailable) |
+| `GET /markets/order-flow/live` | latest price and change of every stock, for the live board (5-second copy in market hours) |
 | `GET /search?q=` | stock / index / commodity suggestions |
 | `GET /brief?language=` | today's market brief |
 | `POST /ask` | grounded AI answer |
@@ -172,6 +174,19 @@ tip-check, backtest and every route that saves data.
     copy, not run by AMFI; only the search text is sent). Payout (IDCW) plans are blocked; funds that stopped reporting are flagged. If the
     service cannot be reached it says so and shows nothing instead of made-up numbers. History is never shown as a forecast.
     Maths: `frontend/src/samajh/realSip.js`, checked against an independent calculation.
+- **Order flow** (Tip Check → *Order flow* tab, `/tip-check?view=flow`): a board of where buyers and sellers were stronger today
+  across the live Nifty 500. Every stock's real path through the day (5-minute prices) flows from its sector into a funnel; the 45
+  strongest movers on each side get four checks from their 5-minute candles (price vs VWAP, price vs the busiest price, buying
+  share, last hour) and are shown as tiles with volume-at-price bars and the three strongest as cards with a score (the estimated
+  share of volume that was buying or selling), the nearest open order block zone, the nearest swing low / high, and how often
+  price really bounced at that stock's order blocks in the last year. The order book check always says "unknown" (no free data).
+  Labels say "Buyers ahead / Sellers ahead" for what was measured today, never bullish / bearish. Buying and selling are estimates
+  from candles and the screen says so. It is live: dots flow along the lines all the time, and while the market is open every stock's price and
+  change update every 5 seconds (`GET /markets/order-flow/live`, all 498 stocks, shared copy; Yahoo's batch quote first, its
+  spark data when the batch is refused, the last real prices if both fail). Lines move and changed numbers flash without
+  redrawing the board. The checks are worked out again every minute (the full build takes about 15 seconds and is shared).
+  When the market is closed it shows the last close and wakes up by itself at 9:15. Less motion: no flowing dots. Code: `src/services/orderFlowService.js`,
+  `src/analytics/orderFlow.js`, `src/analytics/orderBlocks.js`, `frontend/src/components/orderflow/`. Narrow windows get a plain list.
 - **Unusual** (`/unusual`): stocks that moved or traded in an unusual way today, shown as facts with no recommendation.
 - **Promised-return flag** (Tip Check): a promise such as "300% in 15 days" is read from the message and put next to real prices, in a box
   at the top of the result. With a stock named it uses that stock's own 5-year history; with none named it uses the NIFTY 50 index. When

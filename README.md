@@ -248,8 +248,8 @@ Scheduled messages (Asia/Kolkata time), sent only to users who connected Telegra
 
 ## AI Configuration
 
-Set `GEMINI_API_KEY` and/or `GROQ_API_KEY` (models via `GEMINI_MODEL`, default `gemini-2.5-flash`, and `GROQ_MODEL`,
-default `llama-3.3-70b-versatile`). Without keys, answers come from the built-in verified templates.
+Set `GEMINI_API_KEY` and/or `GROQ_API_KEY` (models via `GEMINI_MODEL`, default `gemini-3.5-flash`, and `GROQ_MODEL`,
+default `openai/gpt-oss-120b`). Without keys, answers come from the built-in verified templates.
 
 ## Market Data Configuration
 

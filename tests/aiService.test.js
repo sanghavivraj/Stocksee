@@ -12,7 +12,9 @@ const marketData = {
 const gemini = (text) => ({ data: { candidates: [{ content: { parts: [{ text }] } }] } });
 const groq = (text) => ({ data: { choices: [{ message: { content: text } }] } });
 
-beforeEach(() => axios.post.mockReset());
+// one Gemini model then Groq, as these tests expect (the backup Gemini model is tested in stockEvidence.test.js)
+aiService.geminiBackupModel = null;
+beforeEach(() => { axios.post.mockReset(); aiService.pausedUntil = {}; });
 
 describe('AI answer pipeline', () => {
   it('uses Gemini when its answer is grounded, with the key in a header (not the URL)', async () => {

@@ -4,6 +4,39 @@ const marketSnapshotService = require('./marketSnapshotService');
 const { countRedFlags } = tipCheckService;
 const marketDataService = require('./marketDataService');
 const aiService = require('./aiService');
+const stockEvidence = require('../ai/stockEvidence');
+
+const EVIDENCE_WAIT_MS = 4000;
+
+/**
+ * Things StockSee does not have. When a question asks for one and the answer comes from the template (no AI), the
+ * answer starts by saying so plainly, then gives the facts it does have. English only: other languages not reviewed yet.
+ */
+const LIMITS = [
+  [/\bnews\b|खबर|સમાચાર/i, 'StockSee has no news feed, so it cannot tell you the latest news. Check the company’s announcements on NSE or BSE.'],
+  [/order\s*book|market\s*depth|bid[\s/-]*ask/i, 'The live order book (all bids and offers) is not available as free data, so StockSee cannot show it.'],
+  [/\boperators?\b|ऑपरेटर|ઓપરેટર/i, 'StockSee cannot tell who an "operator" is, and nobody can from public data. It can only show NSE’s published big deals and delivery figures.'],
+  [/\btomorrow\b|next\s+(week|month|year)|\bpredict|\bforecast|कल\b|આવતીકાલે/i, 'Nobody can know what the market will do next, and StockSee does not predict prices.'],
+  [/\binsider\b|inside\s+(info|information|news)/i, 'Insider information is not public, and trading on it is illegal. StockSee only uses public data.'],
+  [/how\s+many\s+(people|investors|buyers|sellers)/i, 'The number of people who bought or sold is not published. NSE gives volumes and delivery, not head counts.'],
+];
+const surveillanceLoaded = () => { const l = require('./surveillanceService').load(); return l.asm.length + l.gsm.length > 0; };
+const limitsNote = (q) => [
+  ...LIMITS.filter(([re]) => re.test(q)).map(([, text]) => text),
+  ...(/surveillance|\bASM\b|\bGSM\b/i.test(q) && !surveillanceLoaded() ? ['StockSee’s copy of NSE’s surveillance lists (ASM / GSM) is not loaded yet, so it cannot say whether this stock is on them. You can check on nseindia.com.'] : []),
+].join(' ');
+const withLimits = (q, lang, source, answer) => {
+  const note = lang === 'en' && source === 'template' ? limitsNote(q) : '';
+  return note ? `${note}\n\nWhat StockSee does have:\n\n${answer}` : answer;
+};
+/** StockSee's own evidence for a stock, or null when it takes too long or is switched off (AI_EVIDENCE=off, for the exam's baseline). */
+function evidenceFor(marketData) {
+  if (process.env.AI_EVIDENCE === 'off') return Promise.resolve(null);
+  return Promise.race([
+    stockEvidence.gather(marketData).catch(() => null),
+    new Promise((resolve) => { setTimeout(() => resolve(null), EVIDENCE_WAIT_MS).unref?.(); }),
+  ]);
+}
 
 // Keywords and patterns for entity & intent extraction
 const OVERVIEW_KEYWORDS = [
@@ -213,6 +246,7 @@ class AskService {
       if (marketData && (marketData.type === 'EQUITY' || intent === 'BUY_SELL_QUESTION')) {
         scorecard = scorecardService.generateScorecard(marketData);
       }
+      const evidence = await evidenceFor(marketData);
 
       const { answer, source: answerSource } = await aiService.generate({
           history: conversationHistory,
@@ -221,13 +255,15 @@ class AskService {
         intent,
         marketData,
         scorecard,
+        evidence,
       });
 
       return {
-        answer,
+        answer: withLimits(q, lang, answerSource, answer),
         answerSource,
         quote: marketData,
         scorecard,
+        evidence,
         symbol: marketData.symbol,
         instrument: marketData.instrument,
         intent,
@@ -590,7 +626,20 @@ class AskService {
         bigrams.push(`${meaningfulCandidates[i]} ${meaningfulCandidates[i + 1]}`);
       }
       const singles = meaningfulCandidates.filter((w) => !tickerLike.includes(w) && w.length >= 3).slice(0, 4);
-      for (const candidate of [phrase, ...bigrams, ...singles]) {
+      // names with a joining word inside ("Bank of Baroda", "State Bank of India", "Johnson & Johnson")
+      const JOINERS = new Set(['of', 'and', '&']);
+      const raw = queryWords.map((w) => w.replace(/^[^\p{L}\p{N}&]+|[^\p{L}\p{N}&]+$/gu, '')).filter(Boolean);
+      const keep = (w) => !universalStopWords.has(w.toLowerCase()) && !TIP_HYPE_WORDS.has(w.toLowerCase());
+      const joined = [];
+      for (let i = 0; i < raw.length; i += 1) {
+        for (const len of [4, 3]) {
+          const win = raw.slice(i, i + len);
+          if (win.length < len || !keep(win[0]) || !keep(win[len - 1])) continue;
+          const middle = win.slice(1, -1);
+          if (middle.some((w) => JOINERS.has(w.toLowerCase())) && middle.every((w) => keep(w) || JOINERS.has(w.toLowerCase()))) joined.push(win.join(' '));
+        }
+      }
+      for (const candidate of [phrase, ...joined.slice(0, 4), ...bigrams, ...singles]) {
         const hit = await confirmed(candidate);
         if (hit) return hit;
       }

@@ -14,6 +14,7 @@ const { MarketDataUnavailableError } = require('../lib/errors');
 const CHUNK = 80;
 const CONCURRENCY = 3;
 const TTL_MS = 2 * 60 * 1000;
+const STALE_MAX_MS = 10 * 60 * 1000; // an older copy is served while refreshing, but never one older than this
 const NEAR_PERCENT = 2; // "near" a 52-week high or low
 
 let cached = null; // { at, data }
@@ -130,7 +131,11 @@ async function build() {
   };
 }
 
-/** The whole list in one snapshot, cached for 2 minutes and shared by simultaneous requests. */
+/**
+ * The whole list in one snapshot, cached for 2 minutes and shared by simultaneous requests. When the copy is older
+ * than that, visitors get it straight away (it carries its own time) while ONE refresh runs; the next visitors get the
+ * new one. Before, everybody waited about 5 seconds for each refresh (stress test, Dec 2026).
+ */
 async function getSnapshot({ force = false } = {}) {
   if (!force && cached && Date.now() - cached.at < TTL_MS) return cached.data;
   if (!inflight) {
@@ -139,6 +144,7 @@ async function getSnapshot({ force = false } = {}) {
       .catch((err) => { if (cached) return cached.data; throw err; }) // an older snapshot beats nothing
       .finally(() => { inflight = null; });
   }
+  if (!force && cached && Date.now() - cached.at < STALE_MAX_MS) { inflight.catch(() => {}); return cached.data; }
   return inflight;
 }
 

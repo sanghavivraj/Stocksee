@@ -6,9 +6,15 @@
 export const W = 1600;
 export const H = 1460;
 
-const inr = (n) => (n == null ? '–' : n.toLocaleString('en-IN', { minimumFractionDigits: n < 1000 ? 2 : 1, maximumFractionDigits: n < 1000 ? 2 : 1 }));
+const inr = (n) => (n == null ? '–' : n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 export const pc = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(2)}%`;
 export const short = (s) => s.replace(/\.(NS|BO)$/, '');
+/** "2026-12-04" → "4 Dec". */
+export const day = (iso) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '');
+/** Kept share as words, for a tooltip: always with the day and the source. */
+export const keptTitle = (p, typical) => (p.kept
+  ? `NSE, ${day(p.kept.date)}: ${Math.round(p.kept.pct)} of every 100 shares traded were taken home (delivery); the rest were bought and sold again the same day.${typical != null ? ` Typical NSE stock: ${Math.round(typical)}.` : ''}`
+  : 'NSE delivery data is unavailable for this stock right now.');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /** The checked stocks of one side, filtered and sorted. */
@@ -27,14 +33,16 @@ function vap(p, w, h, c) {
     s += `<rect x="3" y="${y}" width="${gw}" height="${t}" fill="${c('--of-g')}"/><rect x="${3 + gw}" y="${y}" width="${rw}" height="${t}" fill="${c('--of-r')}"/>`;
   });
   const cy = h - ((p.close - p.low) / (p.high - p.low || 1)) * h;
-  const label = inr(p.close); const lw = Math.min(w, label.length * 10 + 12); const ty = Math.min(h - 22, Math.max(0, cy - 11));
-  s += `<rect x="${w - lw}" y="${ty}" width="${lw}" height="22" rx="4" fill="${c('--of-tag')}"/><text x="${w - lw / 2}" y="${ty + 16}" text-anchor="middle" font-size="16" font-family="JetBrains Mono, monospace" font-weight="600" fill="${c('--of-tag-fg')}">${label}</text>`;
+  // the price tag: shrinks its text for long prices so the full price always shows
+  const label = inr(p.close); const fs = Math.max(12, Math.min(16, (w - 10) / (label.length * 0.62)));
+  const lw = Math.min(w, label.length * fs * 0.62 + 10); const ty = Math.min(h - 22, Math.max(0, cy - 11));
+  s += `<rect x="${w - lw}" y="${ty}" width="${lw}" height="22" rx="4" fill="${c('--of-tag')}"/><text x="${w - lw / 2}" y="${ty + 16}" text-anchor="middle" font-size="${fs.toFixed(1)}" style="font-family:var(--font-mono)" font-weight="600" fill="${c('--of-tag-fg')}">${label}</text>`;
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}</svg>`;
 }
 
 function ring(p, c) {
   const r = 25; const len = 2 * Math.PI * r; const col = c(p.side === 'buy' ? '--of-g' : '--of-r');
-  return `<svg class="of-ring" width="54" height="54" viewBox="0 0 62 62" role="img" aria-label="${p.score}% of today's volume was ${p.side === 'buy' ? 'buying' : 'selling'} (estimate)"><circle cx="31" cy="31" r="${r}" fill="none" stroke="${c('--of-border')}" stroke-width="4"/><circle cx="31" cy="31" r="${r}" fill="none" stroke="${col}" stroke-width="4" stroke-dasharray="${(len * p.score) / 100} ${len}" transform="rotate(-90 31 31)"/><text x="31" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-weight="500" font-size="20" fill="${c('--of-text')}">${p.score}</text></svg>`;
+  return `<svg class="of-ring" width="54" height="54" viewBox="0 0 62 62" role="img" aria-label="${p.score}% of today's volume was ${p.side === 'buy' ? 'buying' : 'selling'} (estimate)"><circle cx="31" cy="31" r="${r}" fill="none" stroke="${c('--of-border')}" stroke-width="4"/><circle cx="31" cy="31" r="${r}" fill="none" stroke="${col}" stroke-width="4" stroke-dasharray="${(len * p.score) / 100} ${len}" transform="rotate(-90 31 31)"/><text x="31" y="38" text-anchor="middle" style="font-family:var(--font-sans)" font-weight="500" font-size="20" fill="${c('--of-text')}">${p.score}</text></svg>`;
 }
 
 const FX1 = 410; const FX2 = 545; const TOP = 175;
@@ -138,7 +146,7 @@ export function boardHtml(data, state, c) {
   const hm = Math.max(1, ...bins.map((b) => b.n));
   bins.forEach((b, i) => { const bh = (b.n / hm) * 70; svg.push(`<rect x="${40 + i * 2.6}" y="${130 - bh}" width="1.8" height="${bh}" fill="${c(b.x >= 0 ? '--of-g' : '--of-r')}"/>`); });
   const best = data.sectors[0];
-  if (best) html.push(`<div class="of-abs of-hist-title" style="left:240px;top:34px"><span class="${best.avg >= 0 ? 'of-gt' : 'of-rt'}">${best.avg >= 0 ? '↗' : '↘'}</span> ${esc(best.name)} <span class="${best.avg >= 0 ? 'of-gt' : 'of-rt'}">${pc(best.avg)}</span></div>`);
+  if (best) html.push(`<div class="of-abs of-hist-title" style="left:240px;top:34px" title="Best sector today: ${esc(best.name)}"><span class="${best.avg >= 0 ? 'of-gt' : 'of-rt'}">${best.avg >= 0 ? '↗' : '↘'}</span><span class="nm">${esc(best.name)}</span><span class="${best.avg >= 0 ? 'of-gt' : 'of-rt'}">${pc(best.avg)}</span></div>`);
   html.push(`<div class="of-abs of-cnt" style="left:300px;top:74px"><small>▲ UP TODAY</small><b class="of-gt" data-count="up">${upCount}</b></div><div class="of-abs of-cnt" style="left:440px;top:74px"><small>▼ DOWN</small><b class="of-rt" data-count="down">${downCount}</b></div>`);
   if (showBuy) svg.push(`<rect x="10" y="${top}" width="5" height="${axisY - top - 8}" rx="2" fill="${c('--of-g')}"/>`);
   if (showSell) svg.push(`<rect x="10" y="${axisY + 8}" width="5" height="${H - axisY - 38}" rx="2" fill="${c('--of-r')}"/>`);
@@ -204,11 +212,19 @@ export function boardHtml(data, state, c) {
       const gap = 7; const th = (halfH - gap * (n - 1)) / n;
       groups[k].forEach((p, i) => {
         const y = y0 + i * (th + gap);
-        const chartH = Math.max(0, th - (k === 'k4' ? 108 : k === 'k3' ? 88 : 64));
+        const chartH = Math.max(0, th - (k === 'k4' ? 138 : k === 'k3' ? 118 : k === 'k2' ? 92 : 64));
         const cls = p.change >= 0 ? 'of-gt' : 'of-rt';
+        const name = short(p.symbol); const base = { k1: 17, k2: 20, k3: 20, k4: 24 }[k];
+        const fit = Math.max(17, Math.min(base, (w - (k === 'k4' ? 20 : 18)) / (name.length * 0.68)));
+        const nameEl = `<span class="s"${fit < base ? ` style="font-size:${fit.toFixed(1)}px"` : ''}>${name}</span>`;
         let inner = k === 'k4'
-          ? `<span class="s">${short(p.symbol)}</span><span class="c ${cls} of-flex" data-chg="${p.symbol}">${pc(p.change)}<span class="rk">${String(i + 1).padStart(2, '0')}</span></span>`
-          : `<span class="s">${short(p.symbol)}</span><span class="c ${cls}" data-chg="${p.symbol}">${pc(p.change)}</span>`;
+          ? `${nameEl}<span class="c ${cls} of-flex" data-chg="${p.symbol}">${pc(p.change)}<span class="rk">${String(i + 1).padStart(2, '0')}</span></span>`
+          : `${nameEl}<span class="c ${cls}" data-chg="${p.symbol}">${pc(p.change)}</span>`;
+        const typ = data.nse?.typical;
+        if (k !== 'k1') {
+          const kp = p.kept ? Math.round(p.kept.pct) : null;
+          inner += `<span class="kept" title="${esc(keptTitle(p, typ))}">KEPT ${kp == null ? '–' : `${kp}%`}</span>`;
+        }
         if (k === 'k3' || k === 'k4') inner += `<span class="chip ${p.close > p.vwap ? 'of-gt' : 'of-rt'}">${p.close > p.vwap ? 'VWAP ▲' : 'VWAP ▼'}</span>`;
         if (k !== 'k1' && chartH > 30) inner += `<span class="of-chart">${vap(p, w - 20, chartH, c)}</span>`;
         html.push(`<button type="button" class="of-abs of-tile ${k} ${sideCls}" data-sym="${p.symbol}" title="${esc(p.name)}: ${pc(p.change)} today" style="left:${x}px;top:${y}px;width:${w}px;height:${th}px">${inner}</button>`);
@@ -243,7 +259,7 @@ export function boardHtml(data, state, c) {
         <span class="hd"><span class="av">${short(p.symbol).slice(0, 2)}</span><span class="who"><span class="sym">${short(p.symbol)}</span><span class="nm">${esc(p.name)}</span><span class="px"><span data-px="${p.symbol}">₹${inr(p.price)}</span> <span class="${cls}">${abs == null ? '' : `${abs >= 0 ? '+' : '−'}${inr(Math.abs(abs))}`}</span></span></span></span>
         <span class="mid"><span class="pill">${buy ? 'BUYERS AHEAD' : 'SELLERS AHEAD'}</span><span class="bigc ${cls}" data-chg="${p.symbol}">${pc(p.change)}</span>${ring(p, c)}</span>
         <span class="lv">${lv.map(([a, b]) => `<span><small>${a}</small>${b}</span>`).join('')}</span>
-        <span class="real">Real data</span></button>`);
+        <span class="real"><span title="${esc(keptTitle(p, data.nse?.typical))}">${p.kept ? `KEPT ${Math.round(p.kept.pct)}%${data.nse?.typical != null ? ` · TYPICAL ${Math.round(data.nse.typical)}%` : ''}` : 'KEPT unavailable'}${p.deals?.list.length ? ` · ${p.deals.list.length} BIG DEAL${p.deals.list.length > 1 ? 'S' : ''}` : ''}</span><span>Real data</span></span></button>`);
     });
     if (!list.length) html.push(`<div class="of-abs of-empty" style="left:${RX}px;top:${y0 + 20}px">No stock from this sector was checked on this side today.</div>`);
   });

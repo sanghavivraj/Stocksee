@@ -33,3 +33,6 @@ src/data/*.json
 
 design-lab/
 docs/demo-design-options.html
+
+# AI exam reports (scripts/aiExam/run.js)
+scripts/aiExam/results/

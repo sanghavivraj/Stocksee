@@ -18,11 +18,12 @@
   --of-tag: var(--fg-text);
   --of-tag-fg: var(--fg-surface);
   --of-row: color-mix(in srgb, var(--fg-surface) 88%, transparent);
-  --of-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+  --of-mono: var(--font-mono);
+  --of-sans: var(--font-sans);
 }
 .of-gt { color: var(--of-g); }
 .of-rt { color: var(--of-r); }
-.of-state { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 20px; border: 1px solid var(--fg-border); border-radius: 16px; background: var(--fg-surface); color: var(--fg-text-secondary); }
+.of-state { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 20px; border: 1px solid var(--fg-border); border-radius: var(--radius-lg); background: var(--fg-surface); color: var(--fg-text-secondary); }
 
 .of-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--fg-surface-muted); color: var(--fg-text-secondary); font-size: 0.875rem; }
 .of-status b { color: var(--fg-text); }
@@ -44,23 +45,24 @@
 .of-select { min-height: 40px; border-radius: 999px; border: 1px solid var(--fg-border); background: var(--fg-surface); color: var(--fg-text); font-family: inherit; font-weight: 600; font-size: 0.8125rem; padding: 0 14px; }
 
 /* the board itself: a fixed 1600 x 1460 drawing scaled to the frame */
-.of-frame { position: relative; overflow: hidden; background: var(--fg-surface); border: 1px solid var(--fg-border); border-radius: 22px; }
-.of-canvas { position: absolute; left: 0; top: 0; width: 1600px; height: 1460px; transform-origin: 0 0; font-family: Inter, sans-serif; color: var(--fg-text); }
+.of-frame { position: relative; overflow: hidden; background: var(--fg-surface); border: 1px solid var(--fg-border); border-radius: var(--radius-lg); }
+.of-canvas { position: absolute; left: 0; top: 0; width: 1600px; height: 1460px; transform-origin: 0 0; font-family: var(--of-sans); color: var(--fg-text); }
 .of-layer { position: absolute; inset: 0; width: 1600px; height: 1460px; pointer-events: none; }
 .of-abs { position: absolute; }
-.of-hist-title { font: 600 17px var(--of-mono); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.of-hist-title { display: flex; gap: 8px; max-width: 320px; font: 600 17px var(--of-mono); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.of-hist-title .nm { overflow: hidden; text-overflow: ellipsis; }
 .of-cnt small { display: block; font: 600 16px var(--of-mono); letter-spacing: 0.12em; color: var(--of-muted); }
-.of-cnt b { font: 500 46px Inter, sans-serif; letter-spacing: -0.02em; line-height: 1.05; }
+.of-cnt b { font: 500 46px var(--of-sans); letter-spacing: -0.02em; line-height: 1.05; }
 .of-ax { font: 600 17px var(--of-mono); color: var(--of-muted); }
 .of-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 10px; margin: 0; border: 1px solid var(--of-border); background: var(--of-row); color: var(--of-text); font: 600 17px var(--of-mono); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; text-align: left; border-radius: 0; }
 .of-row .nm { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .of-row .mix { position: absolute; left: 8px; right: 8px; bottom: 3px; height: 3px; display: flex; }
 .of-row .mix i { display: block; height: 100%; }
 .of-row.on { outline: 3px solid var(--fg-accent); z-index: 3; }
-.of-tile { display: flex; flex-direction: column; align-items: stretch; text-align: left; margin: 0; border: 1.5px solid var(--of-g-line); background: var(--of-g-tile); color: var(--of-text); border-radius: 7px; padding: 6px 9px; overflow: hidden; cursor: pointer; font-family: Inter, sans-serif; }
+.of-tile { display: flex; flex-direction: column; align-items: stretch; text-align: left; margin: 0; border: 1.5px solid var(--of-g-line); background: var(--of-g-tile); color: var(--of-text); border-radius: 7px; padding: 6px 9px; overflow: hidden; cursor: pointer; font-family: var(--of-sans); }
 .of-tile.of-sell { border-color: var(--of-r-line); background: var(--of-r-tile); }
-.of-tile .s { font: 600 20px Inter, sans-serif; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
-.of-tile .c { font: 500 18px Inter, sans-serif; }
+.of-tile .s { font: 600 20px var(--of-sans); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+.of-tile .c { font: 500 18px var(--of-sans); }
 .of-tile.k1 .s { font-size: 17px; }
 .of-tile.k1 .c { font-size: 16px; }
 .of-tile.k4 .s { font-size: 24px; }
@@ -71,24 +73,24 @@
 .of-tile .chip { display: block; margin-top: 4px; font: 600 16px var(--of-mono); letter-spacing: 0.08em; border: 1.5px solid currentColor; border-radius: 5px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .of-chart { display: block; margin-top: 6px; }
 .of-chart svg { display: block; }
-.of-card { display: block; text-align: left; margin: 0; border: 1.5px solid var(--of-g-line); background: var(--of-g-card); color: var(--of-text); border-radius: 18px; padding: 12px 20px 10px; cursor: pointer; overflow: hidden; font-family: Inter, sans-serif; }
+.of-card { display: block; text-align: left; margin: 0; border: 1.5px solid var(--of-g-line); background: var(--of-g-card); color: var(--of-text); border-radius: 18px; padding: 12px 20px 10px; cursor: pointer; overflow: hidden; font-family: var(--of-sans); }
 .of-card.of-sell { border-color: var(--of-r-line); background: var(--of-r-card); }
 .of-card > span { display: flex; }
 .of-card .hd { gap: 16px; }
 .of-card .who { display: flex; flex-direction: column; min-width: 0; }
-.of-card .av { width: 50px; height: 50px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--fg-surface); font: 600 18px Inter, sans-serif; background: var(--of-g); }
+.of-card .av { width: 50px; height: 50px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--fg-surface); font: 600 18px var(--of-sans); background: var(--of-g); }
 .of-card.of-sell .av { background: var(--of-r); }
-.of-card .sym { font: 500 30px Inter, sans-serif; letter-spacing: -0.02em; line-height: 1.05; }
+.of-card .sym { font: 500 30px var(--of-sans); letter-spacing: -0.02em; line-height: 1.05; }
 .of-card .nm { color: var(--fg-text-secondary); font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .of-card .px { font-size: 17px; }
 .of-card .mid { align-items: center; gap: 16px; margin: 2px 0 4px; }
 .of-card .pill { white-space: nowrap; font: 600 17px var(--of-mono); letter-spacing: 0.14em; color: var(--fg-surface); background: var(--of-g); border-radius: 7px; padding: 6px 14px; }
 .of-card.of-sell .pill { background: var(--of-r); }
-.of-card .bigc { font: 500 38px Inter, sans-serif; letter-spacing: -0.03em; }
+.of-card .bigc { font: 500 38px var(--of-sans); letter-spacing: -0.03em; }
 .of-ring { margin-left: auto; flex: none; }
 .of-card .lv { justify-content: space-between; gap: 14px; border-top: 1px solid var(--of-border); padding-top: 6px; font-size: 17px; white-space: nowrap; }
 .of-card .lv small { font: 600 16px var(--of-mono); letter-spacing: 0.1em; color: var(--of-muted); margin-right: 7px; }
-.of-card .real { justify-content: flex-end; font: 500 18px var(--of-mono); letter-spacing: 0.06em; color: var(--of-muted); margin-top: 2px; }
+.of-card .real { justify-content: space-between; gap: 12px; white-space: nowrap; font: 500 18px var(--of-mono); letter-spacing: 0.06em; color: var(--of-muted); margin-top: 2px; }
 .of-empty { font-size: 18px; color: var(--of-muted); }
 .of-tile:focus-visible, .of-card:focus-visible, .of-row:focus-visible { outline: 3px solid var(--fg-accent); outline-offset: 2px; z-index: 4; }
 
@@ -122,3 +124,16 @@
 
 @media (max-width: 900px) { .of-explain { grid-template-columns: 1fr; } }
 .of-neck { font: 600 17px var(--of-mono); letter-spacing: 0.04em; white-space: nowrap; background: var(--fg-surface); padding: 0 4px; }
+
+/* NSE delivery: how many shares were taken home (kept); the popup's bar marks the typical NSE stock */
+.of-tile .kept { display: flex; align-items: center; gap: 6px; margin-top: 4px; font: 600 16px var(--of-mono); letter-spacing: 0.04em; color: var(--of-muted); white-space: nowrap; }
+.of-kept { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--fg-border); }
+.of-kept h3 { margin: 0 0 6px; font-size: 1rem; }
+.of-kept .bar { position: relative; height: 10px; border-radius: 5px; background: var(--fg-surface-muted); margin: 8px 0 4px; }
+.of-kept .bar b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--fg-text); opacity: 0.75; }
+.of-kept .bar em { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: var(--fg-accent); }
+.of-deals { width: 100%; border-collapse: collapse; font-size: 0.8125rem; margin: 6px 0; }
+.of-deals th, .of-deals td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--fg-border); }
+.of-deals td.n { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
+.of-deals-wrap { overflow-x: auto; }
+.of-nse { flex-basis: 100%; order: 3; font-size: 0.8125rem; color: var(--fg-text-muted); }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, RefreshCw, X } from 'lucide-react';
 import marketService from '../../services/marketService';
-import { boardHtml, liveUpdate, structureKey, ranked, pc, short, W, H } from './drawBoard';
+import { boardHtml, liveUpdate, structureKey, ranked, pc, short, day, W, H } from './drawBoard';
 import { applyTick } from './liveTick';
 import { prefersReducedMotion } from '../../utils/webgl';
 import '../../styles/orderflow.css';
@@ -11,7 +11,7 @@ const CLOSED_MS = 60 * 1000; // when closed: look once a minute, so the board wa
 const FULL_MS = 60 * 1000; // the checks (score, VWAP, zones) are worked out again every minute
 const WIDE_ENOUGH = 980; // below this the board would be too small to read, so a plain list is shown instead
 
-const inr = (n) => (n == null ? '–' : n.toLocaleString('en-IN', { maximumFractionDigits: 2 }));
+const inr = (n) => (n == null ? '–' : n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '');
 const timeText = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 
@@ -159,6 +159,11 @@ export default function OrderFlowBoard() {
             ? `Prices update every 5 seconds · last ${clock(data.asOf)} IST · checks every minute · ${data.source}`
             : `Prices of ${timeText(data.asOf)} IST (last close) · live updates start at 9:15 am IST · ${data.source}`}
         </span>
+        <span className="of-nse">
+          {data.nse?.deliveryDate
+            ? `Kept % and big deals: NSE’s own files for ${day(data.nse.deliveryDate)} (NSE publishes them after the market closes)`
+            : 'Kept % from NSE: unavailable right now'}
+        </span>
         <button type="button" className="of-refresh" onClick={load} disabled={loading} aria-label="Refresh now">
           {loading ? <Loader2 size={15} className="spinner" aria-hidden="true" /> : <RefreshCw size={15} aria-hidden="true" />}
         </button>
@@ -190,6 +195,7 @@ export default function OrderFlowBoard() {
       <div className="of-explain">
         <div><h3>How to read it</h3><p>Left: every stock’s real path today, from yesterday’s close (the line marked 0) into the funnel. Green rose, red fell. Sectors sit on top with their average move. Right: the checked stocks where buying or selling was strongest, best first. Click any stock to see its checks.</p></div>
         <div><h3>The score and the checks</h3><p>The ring is the share of today’s volume that was buying (or selling), estimated from 5-minute candles. Checks: price vs VWAP, price vs the busiest price, buying share, last hour. The order book is unknown (no free data). Zone is the nearest open order block from daily candles; S1 / R1 are the nearest swing low / high of the last 60 days.</p></div>
+        <div><h3>Kept and big deals (NSE)</h3><p><b>Kept</b> is NSE’s delivery figure: of all shares traded that day, how many people took home. The rest were bought and sold again the same day. The thin mark on the bar is the typical NSE stock. <b>Big deals</b> are NSE’s bulk and block deal lists, with the names NSE publishes. Both come out after the market closes, so in the day they are for the last full trading day, and the date is always shown.</p></div>
         <div><h3>What this is not</h3><p><b>Not a buy or sell signal.</b> “Buyers ahead” means buyers were stronger today, measured. It says nothing about tomorrow. Buying and selling volumes are estimates from candles, not real trade data. StockSee is not a SEBI-registered adviser.</p></div>
       </div>
 
@@ -212,6 +218,7 @@ export default function OrderFlowBoard() {
             <p><b>History check:</b> {pick.past.tested
               ? `in the last year price came back to this stock's order block zones ${pick.past.tested} times: it bounced ${pick.past.bounced} times and broke through ${pick.past.broke} times.`
               : "in the last year price did not come back to any of this stock's order block zones."}</p>
+            <KeptSection pick={pick} nse={data.nse} boardDay={data.asOf ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(data.asOf)) : null} />
             <p className="of-sub">Facts about the past, not a tip.</p>
           </div>
         </div>
@@ -233,11 +240,55 @@ function NarrowList({ data, state, onPick }) {
             <button key={p.symbol} type="button" className={`of-nrow ${side === 'buy' ? 'of-buy' : 'of-sell'}`} onClick={() => onPick(p.symbol)}>
               <span className="sym">{short(p.symbol)}</span>
               <span className={p.change >= 0 ? 'of-gt' : 'of-rt'}>{pc(p.change)}</span>
-              <span className="score">{p.score}% {side === 'buy' ? 'buying' : 'selling'}</span>
+              <span className="score">{p.score}% {side === 'buy' ? 'buying' : 'selling'} · kept {p.kept ? `${Math.round(p.kept.pct)}%` : '–'}</span>
             </button>
           ))}
         </section>
       ))}
     </div>
+  );
+}
+
+const shares = (n) => (n == null ? '–' : Math.round(n).toLocaleString('en-IN'));
+
+/** The details popup's NSE part: kept vs bought-and-sold-the-same-day, and the big deals with names. Plain facts. */
+function KeptSection({ pick, nse, boardDay }) {
+  const k = pick.kept; const typical = nse?.typical;
+  const notToday = k && boardDay && k.date !== boardDay;
+  return (
+    <section className="of-kept" aria-labelledby="of-kept-title">
+      <h3 id="of-kept-title">Who kept the shares{k ? ` (NSE, ${day(k.date)})` : ''}</h3>
+      {k ? (
+        <>
+          <div className="bar" role="img" aria-label={`${Math.round(k.pct)}% kept${typical != null ? `, typical stock ${Math.round(typical)}%` : ''}`}>
+            <b style={{ width: `${k.pct}%` }} />{typical != null && <em style={{ left: `${typical}%` }} />}
+          </div>
+          <p><b>{Math.round(k.pct)} of every 100 shares</b> traded were taken home (delivery): {shares(k.kept)} of {shares(k.traded)}. The other {100 - Math.round(k.pct)} were bought and sold again the same day.{typical != null && ` The typical NSE stock that day: ${Math.round(typical)} (the blue mark).`}</p>
+          {notToday && <p>Careful: these numbers are for {day(k.date)}, not for {day(boardDay)} shown on the board. NSE publishes each day’s numbers after the market closes.</p>}
+        </>
+      ) : <p>NSE delivery data for this stock is unavailable right now. Nothing is shown instead of a guess.</p>}
+
+      <h3>Big deals{nse?.dealsDate ? ` (NSE, ${day(nse.dealsDate)})` : ''}</h3>
+      {!pick.deals ? <p>NSE’s deal lists are unavailable right now.</p>
+        : !pick.deals.list.length ? <p>NSE’s latest bulk and block deal lists have no deals in this stock.</p>
+          : (
+            <>
+              <div className="of-deals-wrap">
+                <table className="of-deals">
+                  <thead><tr><th scope="col">Name (as published by NSE)</th><th scope="col">Side</th><th scope="col" className="n">Shares</th><th scope="col" className="n">Price</th></tr></thead>
+                  <tbody>
+                    {pick.deals.list.map((d, i) => (
+                      <tr key={i}><td>{d.client}{d.kind === 'block' ? ' (block)' : ''}</td><td className={d.side === 'BUY' ? 'of-gt' : 'of-rt'}>{d.side === 'BUY' ? 'Bought' : 'Sold'}</td><td className="n">{shares(d.qty)}</td><td className="n">₹{d.price.toFixed(2)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {pick.deals.bothSides.map((b) => (
+                <p key={b.client}>{b.client} bought {shares(b.bought)} and sold {shares(b.sold)} on the same day: a net change of {b.bought === b.sold ? '0 shares' : `${b.bought > b.sold ? '+' : '−'}${shares(Math.abs(b.bought - b.sold))} shares`} from these deals.</p>
+              ))}
+            </>
+          )}
+      <p className="of-sub">A bulk deal is one trade of more than 0.5% of a company’s shares; a block deal is a big trade in the exchange’s special window. NSE publishes the names. A low kept share or a big deal is not good or bad by itself, and says nothing about tomorrow.</p>
+    </section>
   );
 }

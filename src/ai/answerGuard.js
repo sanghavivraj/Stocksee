@@ -40,8 +40,20 @@ function extractNumbers(text) {
 
 function ungroundedNumbers(text, facts) {
   const known = collectFactNumbers(facts);
-  const matches = (n) => known.some((k) => Math.abs(n - k) <= Math.max(0.011, Math.abs(k) * 0.0006));
-  return extractNumbers(text).filter((n) => !isHarmlessNumber(n) && !matches(n));
+  // a whole-number rounding of a fact is fine for smaller figures (57.08% → "57"); big ones must stay exact
+  const matches = (n) => known.some((k) => Math.abs(n - k) <= Math.max(0.011, Math.abs(k) * 0.0006)
+    || (Number.isInteger(n) && Math.abs(k) < 1000 && n === Math.round(k)));
+  // "9.46 crore", "3.79 cr", "2.33 lakh", "37.99 million": the same fact written in Indian or international units
+  const scaledOk = new Set();
+  for (const m of normalizeDigits(text).matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(crores?|cr\.?|lakhs?|lacs?|million|mn|billion|bn)\b/gi)) {
+    const n = Number(m[1].replace(/,/g, ''));
+    const unit = m[2].toLowerCase();
+    const scale = /^cr/.test(unit) ? 1e7 : /^la/.test(unit) ? 1e5 : /^(million|mn)$/.test(unit) ? 1e6 : 1e9;
+    const decimals = (m[1].split('.')[1] || '').length;
+    const slack = scale / 10 ** decimals + 1; // rounding or cutting to that many decimals hides at most one step of the last digit
+    if (known.some((k) => Math.abs(n * scale - Math.abs(k)) <= slack)) scaledOk.add(n);
+  }
+  return extractNumbers(text).filter((n) => !isHarmlessNumber(n) && !matches(n) && !scaledOk.has(n));
 }
 
 const ADVICE_PATTERNS = [
@@ -82,4 +94,4 @@ function checkAnswer(text, { facts, language = 'en' }) {
   return { ok: reasons.length === 0, reasons };
 }
 
-module.exports = { checkAnswer, ungroundedNumbers, normalizeDigits };
+module.exports = { checkAnswer, ungroundedNumbers, normalizeDigits, languageOk, ADVICE_PATTERNS };

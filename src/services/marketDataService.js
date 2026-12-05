@@ -461,6 +461,8 @@ class MarketDataService {
     const key = `EARNINGS_${symbol.toUpperCase()}`;
     const cached = cache.get(key, 12 * 60 * 60 * 1000);
     if (cached) return cached;
+    // Yahoo often refuses this endpoint; remember a failure for 30 minutes instead of making every visitor wait again
+    if (cache.get(`${key}_FAILED`, 30 * 60 * 1000)) return cache.get(key) || [];
     try {
       const res = await yahooFinance.quoteSummary(symbol, { modules: ['calendarEvents'] });
       const dates = (res?.calendarEvents?.earnings?.earningsDate || [])
@@ -468,6 +470,7 @@ class MarketDataService {
       cache.set(key, dates);
       return dates;
     } catch {
+      cache.set(`${key}_FAILED`, true);
       return cache.get(key) || []; // any age
     }
   }
@@ -550,5 +553,30 @@ class MarketDataService {
   }
 }
 
-module.exports = new MarketDataService();
+const service = new MarketDataService();
+
+/**
+ * Single-flight: when a cached copy runs out and many visitors ask for the same thing at the same moment, only ONE
+ * request goes to the provider and everybody shares its answer. Without this, 1,000 visitors meant hundreds of
+ * identical Yahoo calls at once, Yahoo slowed down or refused, and answers took up to 18 seconds (stress test, Dec 2026).
+ */
+const flights = new Map();
+const shareFlights = (name, keyOf) => {
+  const original = service[name].bind(service);
+  service[name] = (...args) => {
+    const key = `${name}|${keyOf(...args)}`;
+    if (flights.has(key)) return flights.get(key);
+    const p = original(...args).finally(() => flights.delete(key));
+    flights.set(key, p);
+    return p;
+  };
+};
+const up = (v) => String(v ?? '').trim().toUpperCase();
+shareFlights('fetchQuote', (symbol) => up(symbol));
+shareFlights('fetchTrend', (q) => up(q));
+shareFlights('getHistory', (q, range = '1mo', opts = {}) => `${up(q)}|${range}|${opts.maxAgeMs ?? ''}`);
+shareFlights('getEarningsDates', (symbol) => up(symbol));
+shareFlights('getIntraday', (q) => up(q));
+
+module.exports = service;
 module.exports.MarketDataUnavailableError = MarketDataUnavailableError;

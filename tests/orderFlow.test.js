@@ -207,3 +207,48 @@ describe('GET /api/markets/order-flow', () => {
     expect(res.body.error).toBeTruthy();
   });
 });
+
+describe('NSE end-of-day facts: delivery and big deals', () => {
+  const { isoDate, parseCsv, parseDelivery, parseDeals, dealsOf } = require('../src/analytics/nseDaily');
+  const head = 'SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER';
+  const row = (sym, ser, traded, kept, pct) => `${sym}, ${ser}, 04-Dec-2026, 1, 1, 1, 1, 1, 1, 1, ${traded}, 1, 1, ${kept}, ${pct}`;
+  const file = (extra = []) => [head, ...Array.from({ length: 120 }, (_, i) => row(`S${i}`, 'EQ', 100, i % 100, i % 100)), ...extra].join('\n');
+
+  it('reads dates and quoted CSV fields', () => {
+    expect(isoDate('04-DEC-2026')).toBe('2026-12-04');
+    expect(isoDate('nope')).toBeNull();
+    expect(parseCsv('a,"b, c",d\n')).toEqual([['a', 'b, c', 'd']]);
+  });
+
+  it('reads the delivery file: EQ only, the day, and the middle stock', () => {
+    const d = parseDelivery(file([row('OLAELEC', 'EQ', 1000, 132, 13.21), row('OLAELEC', 'BE', 5, 5, 100)]));
+    expect(d.date).toBe('2026-12-04');
+    expect(d.stocks.OLAELEC).toEqual({ pct: 13.21, kept: 132, traded: 1000 });
+    expect(typeof d.typical).toBe('number');
+  });
+
+  it('says null for a broken or tiny file instead of guessing', () => {
+    expect(parseDelivery('')).toBeNull();
+    expect(parseDelivery('SYMBOL, SERIES\nA, EQ')).toBeNull();
+    expect(parseDelivery([head, row('A', 'EQ', 10, 5, 50)].join('\n'))).toBeNull();
+  });
+
+  it('reads deals and shows names that bought and sold the same day, with both amounts', () => {
+    const csv = 'Date,Symbol,Security Name,Client Name,Buy/Sell,Quantity Traded,Trade Price / Wght. Avg. Price,Remarks\n'
+      + '04-DEC-2026,OLAELEC,Ola,"JUMP, TRADING",BUY,100,32.39,-\n04-DEC-2026,OLAELEC,Ola,"JUMP, TRADING",SELL,100,32.35,-\n'
+      + '04-DEC-2026,OLAELEC,Ola,HRTI,BUY,50,32.6,-\n04-DEC-2026,ABC,Abc,X,BUY,0,1,-';
+    const deals = parseDeals(csv, 'bulk');
+    expect(deals).toHaveLength(3);
+    const o = dealsOf('OLAELEC', deals);
+    expect(o.list[0]).toMatchObject({ client: 'JUMP, TRADING', qty: 100, kind: 'bulk' });
+    expect(o.bothSides).toEqual([{ client: 'JUMP, TRADING', bought: 100, sold: 100 }]);
+    expect(dealsOf('NONE', deals)).toEqual({ list: [], bothSides: [] });
+  });
+
+  it('adds the facts to a checked stock, or null when NSE could not be read', () => {
+    const p = { symbol: 'OLAELEC.NS' };
+    const delivery = { date: '2026-12-04', typical: 58, stocks: { OLAELEC: { pct: 13.21, kept: 132, traded: 1000 } } };
+    expect(orderFlowService.withNse(p, delivery, { list: [] })).toMatchObject({ kept: { pct: 13.21, date: '2026-12-04' }, deals: { list: [] } });
+    expect(orderFlowService.withNse(p, null, null)).toMatchObject({ kept: null, deals: null });
+  });
+});

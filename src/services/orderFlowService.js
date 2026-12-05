@@ -6,6 +6,8 @@ const { fetchYahooJson } = require('../lib/yahooHttp');
 const { mapLimit } = require('../lib/async');
 const { MarketDataUnavailableError } = require('../lib/errors');
 const { pickCandidates, analyseStock, sectorsOf, thin } = require('../analytics/orderFlow');
+const nseDaily = require('./nseDailyService');
+const { dealsOf } = require('../analytics/nseDaily');
 
 /**
  * The Order Flow board for Tip Check: every stock of the live Nifty 500 list, its path through today, and a close
@@ -24,6 +26,7 @@ const LIVE_CLOSED_MS = 60 * 1000;
 const QUOTE_CHUNK = 80;
 const CLOSED_TTL_MS = 15 * 60 * 1000;
 const SOURCE = 'Yahoo Finance (may be delayed)';
+const NSE_SOURCE = 'NSE end-of-day files: delivery (sec_bhavdata_full) and bulk / block deals';
 const HOSTS = ['query1', 'query2'];
 
 let cached = null; // { at, ttl, data }
@@ -80,7 +83,7 @@ async function build() {
   if (rows.length < 50) throw new MarketDataUnavailableError('The market list is unavailable right now');
 
   const candidates = pickCandidates(rows, PER_SIDE);
-  const [paths, checked] = await Promise.all([
+  const [paths, checked, delivery, deals] = await Promise.all([
     fetchPaths(rows.map((r) => r.symbol)),
     mapLimit(candidates, 4, async (row) => {
       const [intraday, history] = await Promise.all([
@@ -89,8 +92,10 @@ async function build() {
       ]);
       return analyseStock(row, intraday, history?.candles);
     }),
+    nseDaily.getDelivery().catch(() => null),
+    nseDaily.getDeals().catch(() => null),
   ]);
-  const picks = checked.filter(Boolean);
+  const picks = checked.filter(Boolean).map((p) => withNse(p, delivery, deals));
   const asOf = rows.map((r) => r.asOf).filter(Boolean).sort().pop() || null;
   return {
     asOf,
@@ -107,6 +112,27 @@ async function build() {
     stocks: rows.map((r) => [r.symbol, r.changePercent, r.industry || 'Other']),
     paths,
     picks,
+    nse: {
+      source: NSE_SOURCE,
+      deliveryDate: delivery?.date || null,
+      typical: delivery?.typical ?? null,
+      dealsDate: deals ? deals.date : null,
+      dealsAvailable: Boolean(deals),
+    },
+  };
+}
+
+/**
+ * Adds NSE's own facts to a checked stock: how many shares were taken home (delivery) on NSE's latest day, and the
+ * big deals NSE lists for it, with names. null means NSE's file could not be read (shown as "unavailable").
+ */
+function withNse(p, delivery, deals) {
+  const code = p.symbol.replace(/\.(NS|BO)$/, '');
+  const d = delivery?.stocks?.[code];
+  return {
+    ...p,
+    kept: d ? { pct: d.pct, kept: d.kept, traded: d.traded, date: delivery.date } : null,
+    deals: deals ? dealsOf(code, deals.list) : null,
   };
 }
 
@@ -180,6 +206,16 @@ async function getLive() {
   return liveInflight;
 }
 
-function clearCache() { cached = null; inflight = null; live = null; liveInflight = null; }
+/**
+ * The board's shared copy, without waiting: for the AI, which must answer fast. When there is no copy yet, a build is
+ * started in the background for next time and null is returned (the answer then simply has no order flow part).
+ */
+function peek() {
+  if (cached) return cached.data;
+  if (!inflight && process.env.NODE_ENV !== 'test') getOrderFlow().catch(() => {}); // tests never start the heavy build
+  return null;
+}
 
-module.exports = { getOrderFlow, getLive, clearCache, marketOpen, fetchPaths, fetchBars };
+function clearCache() { cached = null; inflight = null; live = null; liveInflight = null; nseDaily.clearCache(); }
+
+module.exports = { withNse, peek, getOrderFlow, getLive, clearCache, marketOpen, fetchPaths, fetchBars };

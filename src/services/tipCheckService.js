@@ -15,8 +15,8 @@ const adviserService = require('./adviserService');
 // [code, weight, regex] — regexes are deliberately broad; each code counts once.
 const PHRASE_RULES = [
   ['guaranteed_returns', 3, /\b(guarantee[ds]?|100\s?%\s?(sure|safe|profit)|sure[\s-]?shot|risk[\s-]?free|no\s+loss|fixed\s+return|pakka|confirm(ed)?\s+profit)\b|गारंटी|पक्का|पक्की|ગેરંટી|પાક્કું|પાક્કો/i],
-  ['return_promise', 3, /\b(double|triple)\s+(your\s+)?money\b|\b\d{2,4}\s?%\s+(return|profit|gain|upside)|\bmulti[\s-]?bagger\b|मल्टीबैगर|पैसा\s*डबल|डबल|ट्रिपल|ડબલ|ટ્રિપલ|\b(double|triple)\s+(hoga|hojayega|ho\s?jayega|ho\s?jaye)\b/i],
-  ['insider_claim', 3, /\b(insider|inside\s+(news|info|information)|operator|big\s+players?\s+(are\s+)?(buying|entering)|management\s+(source|contact)|leak(ed)?)\b|अंदर\s*की\s*खबर|ऑपरेटर|ओपरेटर|અંદરની\s*ખબર|ઓપરેટર/i],
+  ['return_promise', 3, /\b(double|triple)\s+(your\s+)?money\b|\bwill\s+(double|triple)\b|\b\d{2,4}\s?%\s+(return|profit|gain|upside)|\bmulti[\s-]?bagger\b|मल्टीबैगर|पैसा\s*डबल|डबल|ट्रिपल|ડબલ|ટ્રિપલ|\b(double|triple)\s+(hoga|hojayega|ho\s?jayega|ho\s?jaye)\b/i],
+  ['insider_claim', 3, /\b(insider|inside\s+(news|info|information)|operators?|big\s+players?\s+(are\s+)?(buying|entering)|management\s+(source|contact)|leak(ed)?)\b|अंदर\s*की\s*खबर|ऑपरेटर|ओपरेटर|અંદરની\s*ખબર|ઓપરેટર/i],
   ['urgency', 2, /\b(buy|sell)(\s+(buy|sell)){2,}\b|\b(buy|invest|enter|grab)\b.{0,40}\bright\s+now\b|\b(buy\s+(now|today|immediately|before)|hurry|last\s+chance|limited\s+time|don'?t\s+miss|before\s+(it'?s\s+too\s+late|news|announcement)|jaldi|abhi\s+(lo|kharido))\b|जल्दी|अभी\s*खरीद|તરત|જલ્દી/i],
   ['price_blind', 2, /\b(at\s+)?(any|whatever|what\s?ever)\s+price\b|\bat\s+all\s+costs?\b|\bregardless\s+of\s+(the\s+)?price\b|किसी\s*भी\s*भाव|कीमत\s*(जो\s*भी|कुछ\s*भी)|भाव\s*कुछ\s*भी|ગમે\s*તે\s*ભાવે|કિંમત\s*ગમે\s*તે/i],
   ['circuit_hype', 2, /\b(upper\s+circuit|uc\s+lock|circuit\s+(lock|after\s+circuit)|rocket|jackpot|to\s+the\s+moon)\b|अपर\s*सर्किट|जैकपॉट|अपर\s*सरकिट|અપર\s*સર્કિટ|જેકપોટ/i],
